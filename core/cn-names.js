@@ -21,6 +21,8 @@
     'empty': '空',
     'none': '无',
     'idle': '待机',
+    'walk4legs': '爬行',
+    'salute_china': '中国敬礼',
     'bow': '鞠躬' /* 仅表情语境下整名 bow 用；动作里的 bow 仍按弓处理 */
   };
 
@@ -44,7 +46,7 @@
     transform: '变身', mount: '坐骑', ride: '骑乘', heal: '治疗',
     buff: '增益', debuff: '减益', voodoo: '巫毒', dealwithit: '墨镜酷',
     /* 武器 / 道具 */
-    sword: '剑', spear: '枪', lance: '长枪', axe: '斧', gun: '枪',
+    sword: '剑', lance: '长枪', axe: '斧', gun: '枪',
     staff: '法杖', wand: '魔杖', dagger: '匕首', knife: '刀', blade: '刀',
     hammer: '锤', shield: '盾', whip: '鞭子', chain: '链条', rope: '绳子',
     bomb: '炸弹', grenade: '手雷', rocket: '火箭', laser: '激光',
@@ -92,7 +94,23 @@
     glow: '发光', shadow: '影子', effect: '特效', fx: '特效',
     base: '基础', sub: '子', emo: '表情', all: '全部',
     /* 骨骼 */
-    axis: '轴', root: '根'
+    axis: '轴', root: '根',
+    /* 第二批：动作 / 武器 / 表情 / 槽位（按骨骼实测补） */
+    get: '拾取', hold: '抱', loop: '循环', ready: '准备', start: '开始',
+    end: '结束', reload: '装弹', combo: '连击', kick: '踢击',
+    handskill: '手技', batto: '拔刀', jap: '刺拳', cyclone: '旋风',
+    china: '中国', sniper: '狙击', guard: '防御', stab: '突刺',
+    prostrate: '匍匐', push: '推', question: '疑问', release: '释放',
+    success: '成功', cross: '交叉', throw: '投掷', throwing: '投掷',
+    shoot: '射击', taunt: '嘲讽', salute: '敬礼',
+    embarrassed: '尴尬', frustration: '沮丧', meditation: '冥想',
+    twohand: '双手', dualgun: '双枪', dualsword: '双剑',
+    gauntlet: '臂铠', handgun: '手枪', katana: '武士刀', rifle: '步枪',
+    basket: '篮子', spear: '长枪',
+    awesome: '太棒了', blood: '流血', burning: '燃烧', confused: '困惑',
+    damaged: '受伤', doyagao: '得意', eyelight: '眼放光', greed: '贪婪',
+    scared: '害怕', tired: '疲惫', vr: 'VR',
+    aim: '瞄准', bodydeco: '身体装饰', helmtail: '头盔尾', item: '物品'
   };
 
   var DIRECTION = { front: '正面', back: '背面', side: '侧面', tentacle: '触手' };
@@ -133,6 +151,18 @@
       if (low === 'bow' && context === 'emote') return '鞠躬';
       return SEG[low];
     }
+    /* 词段末尾带数字：attack2 → 攻击2，dead1 → 死亡1，item1 → 物品1 */
+    var dm = /^([A-Za-z]+)(\d+)$/.exec(seg);
+    if (dm) {
+      var base = translateSegment(dm[1], context);
+      if (base !== dm[1]) return base + dm[2];
+    }
+    /* 词段末尾 R/L：legR → 腿·右，armL → 手臂·左（仅当去掉 R/L 后能翻出中文） */
+    var sm = /^([A-Za-z]{2,})([RL])$/.exec(seg);
+    if (sm) {
+      var base2 = translateSegment(sm[1], context);
+      if (base2 !== sm[1]) return base2 + '·' + (sm[2] === 'R' ? '右' : '左');
+    }
     return seg; /* 翻不出保留原文 */
   }
 
@@ -151,19 +181,24 @@
     if (!segs.length) return raw;
     var hasDance = false;
     var out = [];
+    var orig = [];
     var dir = '';
     for (var i = 0; i < segs.length; i++) {
       var s = segs[i].toLowerCase();
       if (Object.hasOwn(DIRECTION, s)) { dir = DIRECTION[s]; continue; }
       if (s === 'dance') { hasDance = true; continue; }
+      orig.push(s);
       out.push(translateSegment(segs[i], context));
     }
+    /* 整名直译（去掉方向词后）：walk4legs_front → 爬行，salute_china → 中国敬礼 */
+    var wholeKey = orig.join('_');
+    if (Object.hasOwn(WHOLE, wholeKey)) return stripped.prefix + (dir || '') + WHOLE[wholeKey];
     if (hasDance) {
       if (out.length === 0 && !dir) return stripped.prefix + '跳舞';
       out.push('舞');
     }
     var joined = (dir || '') + out.join('');
-    if (!hasCJK(joined)) return raw;
+    if (!hasCJK(joined) && joined === rest) return raw;
     return stripped.prefix + joined;
   }
 
@@ -177,7 +212,7 @@
     if (!segs.length) return raw;
     var out = segs.map(function (s) { return translateSegment(s, 'slot'); });
     var joined = out.join('·');
-    if (!hasCJK(joined)) return raw;
+    if (!hasCJK(joined) && joined === stripped.rest) return raw;
     return stripped.prefix + joined;
   }
 
@@ -190,7 +225,7 @@
     if (!segs.length) return raw;
     var out = segs.map(function (s) { return translateSegment(s, 'bone'); });
     var joined = out.join('·');
-    if (!hasCJK(joined)) return raw;
+    if (!hasCJK(joined) && joined === stripped.rest) return raw;
     return stripped.prefix + joined;
   }
 
